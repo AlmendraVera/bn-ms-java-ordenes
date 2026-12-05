@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,9 +27,13 @@ public class OrdenService {
     private final OrdenRepository ordenRepository;
     private final InventarioClient inventarioClient;
 
-    public OrdenService(OrdenRepository ordenRepository, InventarioClient inventarioClient) {
+    private final ApplicationEventPublisher eventos;
+
+    public OrdenService(OrdenRepository ordenRepository, InventarioClient inventarioClient,
+            ApplicationEventPublisher eventos) {
         this.ordenRepository = ordenRepository;
         this.inventarioClient = inventarioClient;
+        this.eventos = eventos;
     }
 
     public List<Orden> listar(EstadoOrden estado) {
@@ -90,7 +95,9 @@ public class OrdenService {
         orden.setFechaCreacion(LocalDateTime.now());
         orden.setTotal(total);
         orden.getSeguimientos().add(new SeguimientoOrden(orden, EstadoOrden.CREADA, "Orden recibida"));
-        return ordenRepository.save(orden);
+        Orden creada = ordenRepository.save(orden);
+        eventos.publishEvent(new OrdenEventosSqs.OrdenCreada(creada.getId()));
+        return creada;
     }
 
     /** Solo se pueden editar los datos del cliente mientras la orden está CREADA. */
